@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>自律節奏｜每日與每週推進手帳</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC, Noto Serif TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+            serif: ['Noto Serif TC', 'serif'],
+          },
+          colors: {
+            journal: {
+              paper: '#FAF8F5',
+              card: '#FFFFFF',
+              ink: '#1E293B',
+              forest: '#1B4332',
+              forestLight: '#2D6A4F',
+              amber: '#D97706',
+              sand: '#F3EFEA',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .tap-scale {
+      transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .tap-scale:active { transform: scale(0.98); }
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0; }
+      70% { transform: scale(1.15); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+  </style>
+</head>
+<body class="bg-[#EAE5DC] text-[#1E293B] antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- 手機版型主容器 (桌機置中呈現質感手帳外框，手機滿版) -->
+  <div id="app" class="max-w-md mx-auto min-h-screen bg-[#FAF8F5] shadow-2xl shadow-stone-400/30 relative flex flex-col pb-24">
+
+    <!-- 頂部 Header 區塊 -->
+    <header class="sticky top-0 z-20 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 px-5 pt-4 pb-3">
+      <div class="flex items-center justify-between mb-2.5">
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] font-bold tracking-wider uppercase text-[#2D6A4F] bg-emerald-100/70 px-2 py-0.5 rounded-md">2027.06 留停重整計畫</span>
+            <span id="db-status-dot" title="IndexedDB 大容量本地資料庫已就緒" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          </div>
+          <div class="flex items-center gap-2 mt-1">
+            <h1 id="header-date" class="font-serif text-lg font-bold text-slate-900 tracking-tight">2026年11月29日 週日</h1>
+            <button id="btn-jump-today" onclick="selectToday()" class="hidden text-[11px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full hover:bg-amber-200 transition">
+              回今天
+            </button>
+          </div>
+        </div>
+
+        <!-- 連續達標天數徽章 -->
+        <div class="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-2xl shadow-xs border border-stone-200/70">
+          <span class="text-base">🔥</span>
+          <div class="text-right">
+            <div class="text-[10px] text-stone-400 leading-none">連續8分+</div>
+            <div class="text-sm font-bold text-slate-800 leading-tight"><span id="streak-count">0</span> 天</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7日週曆與 10 分制進度條 (僅在「今日推進」分頁顯示) -->
+      <div id="today-header-panel">
+        <div id="week-strip" class="grid grid-cols-7 gap-1.5 mb-2.5">
+          <!-- JS 動態渲染 7 天狀態 -->
+        </div>
+
+        <!-- 每日 10 分制即時得分進度條 -->
+        <div class="bg-white rounded-2xl p-3 shadow-xs border border-stone-200/70">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-semibold text-slate-700 flex items-center gap-1.5">
+              <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              <span id="status-label">距離 8 分及格線還差 8 分</span>
+            </span>
+            <span class="font-bold text-slate-800">
+              <span id="score-current" class="text-base text-[#1B4332]">0</span>
+              <span class="text-stone-400 font-medium text-xs"> / 10 分</span>
+            </span>
+          </div>
+          <!-- 進度條含 8 分及格標記線 -->
+          <div class="relative w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
+            <div id="score-bar" class="h-full bg-amber-500 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+            <!-- 80% (8分) 標記刻度 -->
+            <div class="absolute top-0 bottom-0 left-[80%] w-0.5 bg-slate-800/30 z-10" title="8分綠燈過關線"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-stone-400 mt-1">
+            <span>0分 起步</span>
+            <span class="font-semibold text-[#2D6A4F] ml-16">▲ 8分綠燈過關</span>
+            <span>10分 滿分</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================= 分頁 1：今日推進 (時間軸 + 10分制 + 長文圖文手帳) ================= -->
+    <main id="view-today" class="flex-1 px-5 pt-3 space-y-4">
+
+      <!-- 模式切換列：上班日模式 vs 平日休假模式 + 本週差距快覽膠囊 -->
+      <div class="flex items-center justify-between gap-2 bg-[#F3EFEA] p-1.5 rounded-2xl border border-stone-200/60">
+        <div class="flex items-center gap-1 flex-1">
+          <button id="mode-workday" onclick="setDayMode('workday')" class="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold bg-[#1B4332] text-white shadow-xs transition">
+            💼 上班日模式
+          </button>
+          <button id="mode-dayoff" onclick="setDayMode('dayoff')" class="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-semibold text-stone-600 hover:bg-white/60 transition">
+            🌿 平日休假模式
+          </button>
+        </div>
+        <button onclick="switchTab('weekly')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-100/90 text-amber-900 hover:bg-amber-200 transition whitespace-nowrap">
+          週差距 <span id="mini-gap-badge">0</span>項
+        </button>
+      </div>
+
+      <!-- 平日休假模式專屬提示卡 (切換至休假模式時顯示) -->
+      <div id="dayoff-banner" class="hidden bg-emerald-50/90 border border-emerald-200/80 rounded-2xl p-3.5 text-xs text-emerald-950 space-y-1">
+        <div class="font-bold flex items-center gap-1.5 text-[#1B4332]">
+          <span>🌿</span> 今日為平日休假充電日（不強迫跑業務冷開發）
+        </div>
+        <p class="text-[11px] text-emerald-800 leading-relaxed">
+          建議善用白天安靜時段：完成本週 <b>1 份社區報告與普查名單</b>、補齊 <b>30 分鐘運動</b>、深度閱讀 <b>曼報 PRO</b>，並好好陪伴家人休息。
+        </p>
+      </div>
+
+      <!-- 時間軸任務清單容器 -->
+      <div id="timeline-container" class="space-y-3.5">
+        <!-- 由 JS 動態渲染各時段區塊與任務卡片 -->
+      </div>
+
+      <!-- 今日長篇手帳與復盤隨筆 (支援文字模板 + 圖片壓縮上傳) -->
+      <section class="bg-white rounded-2xl p-4 shadow-xs border border-stone-200/80 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-serif text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <span>📖</span> 今日手帳與復盤隨筆
+            </h2>
+            <p class="text-[11px] text-stone-400 mt-0.5">支援不限字數長文與照片紀錄，自動存於大容量資料庫</p>
+          </div>
+          <span id="journal-saved-badge" class="text-[11px] text-[#2D6A4F] font-semibold opacity-0 transition-opacity duration-300">
+            ✓ 已儲存
+          </span>
+        </div>
+
+        <!-- 心情狀態選擇器 -->
+        <div class="grid grid-cols-4 gap-2" id="mood-selector">
+          <button type="button" data-mood="fire" class="mood-btn tap-scale flex flex-col items-center justify-center py-2 px-1 rounded-xl border border-stone-100 bg-stone-50/70 hover:bg-stone-100 transition">
+            <span class="text-lg mb-0.5">🔥</span>
+            <span class="text-[11px] font-medium text-stone-600">全力推進</span>
+          </button>
+          <button type="button" data-mood="good" class="mood-btn tap-scale flex flex-col items-center justify-center py-2 px-1 rounded-xl border border-stone-100 bg-stone-50/70 hover:bg-stone-100 transition">
+            <span class="text-lg mb-0.5">😊</span>
+            <span class="text-[11px] font-medium text-stone-600">穩步向前</span>
+          </button>
+          <button type="button" data-mood="neutral" class="mood-btn tap-scale flex flex-col items-center justify-center py-2 px-1 rounded-xl border border-stone-100 bg-stone-50/70 hover:bg-stone-100 transition">
+            <span class="text-lg mb-0.5">😐</span>
+            <span class="text-[11px] font-medium text-stone-600">平淡過渡</span>
+          </button>
+          <button type="button" data-mood="tired" class="mood-btn tap-scale flex flex-col items-center justify-center py-2 px-1 rounded-xl border border-stone-100 bg-stone-50/70 hover:bg-stone-100 transition">
+            <span class="text-lg mb-0.5">😴</span>
+            <span class="text-[11px] font-medium text-stone-600">育兒疲累</span>
+          </button>
+        </div>
+
+        <!-- 快速插入手帳模板標籤 -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+          <span class="text-[10px] font-semibold text-stone-400 shrink-0">快速插入：</span>
+          <button type="button" onclick="insertJournalTemplate('【工作推進】')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-stone-100 text-stone-700 hover:bg-stone-200 whitespace-nowrap transition">+ 工作推進</button>
+          <button type="button" onclick="insertJournalTemplate('【盤勢與曼報筆記】')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-stone-100 text-stone-700 hover:bg-stone-200 whitespace-nowrap transition">+ 盤勢與曼報</button>
+          <button type="button" onclick="insertJournalTemplate('【今日感恩與心情】')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-stone-100 text-stone-700 hover:bg-stone-200 whitespace-nowrap transition">+ 感恩與心情</button>
+        </div>
+
+        <!-- 長文輸入框 -->
+        <textarea
+          id="journal-textarea"
+          rows="5"
+          placeholder="寫下今天的工作突破、客戶回饋、盤後強勢股觀察，或是育兒日常點滴..."
+          class="w-full text-xs leading-relaxed bg-[#FAF8F5] border border-stone-200/90 rounded-xl p-3 text-slate-800 placeholder-stone-400 focus:outline-none focus:bg-white focus:border-[#2D6A4F] focus:ring-2 focus:ring-emerald-100 transition resize-y"
+        ></textarea>
+
+        <!-- 照片附件區塊 (支援上傳與貼上圖片) -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer transition">
+              <svg class="w-4 h-4 text-[#2D6A4F]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+              </svg>
+              <span>新增照片 / 截圖</span>
+              <input type="file" id="photo-upload-input" accept="image/*" multiple class="hidden" onchange="handlePhotoUpload(event)" />
+            </label>
+            <span id="photo-count-label" class="text-[11px] text-stone-400">0 張照片（自動壓縮省空間）</span>
+          </div>
+
+          <!-- 照片縮圖預覽網格 -->
+          <div id="journal-photos-grid" class="grid grid-cols-3 gap-2">
+            <!-- JS 動態渲染 -->
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ================= 分頁 2：每週目標差距與預警 (Weekly Gap Tracker) ================= -->
+    <main id="view-weekly" class="hidden flex-1 px-5 pt-4 space-y-4">
+      
+      <!-- 本週週期標題與總覽 -->
+      <div class="bg-[#1B4332] text-white rounded-2xl p-4 shadow-md">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-200">每週目標差距自動計算</span>
+          <span id="weekly-range-label" class="text-[11px] bg-white/15 px-2.5 py-0.5 rounded-full">本週 (週一 ~ 週日)</span>
+        </div>
+        <h2 class="font-serif text-lg font-bold mt-1">關鍵成果與底線指標追蹤</h2>
+        <p id="weekly-summary-text" class="text-xs text-emerald-100/90 mt-1">
+          正在計算本週各項目標差距...
+        </p>
+      </div>
+
+      <!-- 6 大每週核心目標卡片清單 -->
+      <div id="weekly-goals-container" class="space-y-3">
+        <!-- JS 動態渲染：面訪屋主、爭取委託、社區報告與普查、運動30分、曼報PRO、英文持續天數 -->
+      </div>
+
+      <!-- 週日復盤提醒小卡 -->
+      <div class="bg-amber-50/90 border border-amber-200/80 rounded-2xl p-3.5 text-xs text-amber-950">
+        <div class="font-bold flex items-center gap-1.5 mb-1">
+          <span>💡</span> 自動連動與差距補救說明
+        </div>
+        <ul class="text-[11px] text-amber-900/90 space-y-1 list-disc list-inside leading-relaxed">
+          <li><b>健康運動</b>與<b>英文持續天數</b>會自動抓取本週每日勾選紀錄，也可手動微調。</li>
+          <li><b>屋主面訪、委託、社區報告、曼報 PRO</b> 可直接點擊卡片上的「＋1 / －1」即時更新進度。</li>
+        </ul>
+      </div>
+    </main>
+
+    <!-- ================= 分頁 3：歷史回顧、搜尋與備份 (History & Backup) ================= -->
+    <main id="view-history" class="hidden flex-1 px-5 pt-4 space-y-4">
+
+      <!-- 關鍵字搜尋框 -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-xs border border-stone-200/80 space-y-2.5">
+        <div class="relative">
+          <svg class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          </svg>
+          <input
+            type="text"
+            id="history-search-input"
+            placeholder="搜尋所有歷史手帳筆記（例如：強勢股、屋主、曼報...）"
+            oninput="renderHistoryView()"
+            class="w-full text-xs bg-[#FAF8F5] border border-stone-200 rounded-xl pl-9 pr-3 py-2.5 text-slate-800 placeholder-stone-400 focus:outline-none focus:bg-white focus:border-[#2D6A4F]"
+          />
+        </div>
+
+        <!-- 月份日曆檢視器 -->
+        <div class="pt-1">
+          <div class="flex items-center justify-between mb-2">
+            <button type="button" onclick="changeCalendarMonth(-1)" class="p-1.5 rounded-lg hover:bg-stone-100 text-stone-600">◀</button>
+            <span id="calendar-month-title" class="font-serif text-sm font-bold text-slate-800">2026年 11月</span>
+            <button type="button" onclick="changeCalendarMonth(1)" class="p-1.5 rounded-lg hover:bg-stone-100 text-stone-600">▶</button>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-stone-400 mb-1">
+            <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+          </div>
+          <div id="calendar-grid" class="grid grid-cols-7 gap-1">
+            <!-- JS 動態渲染月曆每日燈號 -->
+          </div>
+          <div class="flex items-center justify-center gap-3 mt-2.5 text-[10px] text-stone-500">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#2D6A4F]"></span> ≥8分 綠燈過關</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 1~7.5分 推進中</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border border-stone-300"></span> 無紀錄</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 歷史手帳時間流 / 搜尋結果列表 -->
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h3 id="history-list-title" class="font-serif text-sm font-bold text-slate-800">近期手帳與復盤紀錄</h3>
+          <span id="history-count-badge" class="text-[11px] text-stone-400">0 筆紀錄</span>
+        </div>
+        <div id="history-entries-list" class="space-y-2.5">
+          <!-- JS 動態渲染 -->
+        </div>
+      </section>
+
+      <!-- 大容量資料庫狀態與一鍵備份還原 -->
+      <section class="bg-white rounded-2xl p-4 shadow-xs border border-stone-200/80 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <span>💾</span> 資料安全與雲端備份
+            </h3>
+            <p id="storage-usage-text" class="text-[11px] text-stone-400 mt-0.5">IndexedDB 大容量本地資料庫已啟用</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="exportBackupJSON()" class="tap-scale flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold bg-[#1B4332] text-white hover:bg-[#2D6A4F] transition">
+            <span>⬇️ 匯出完整備份</span>
+          </button>
+          <label class="tap-scale flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer transition">
+            <span>⬆️ 匯入還原備份</span>
+            <input type="file" id="import-backup-input" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
+          </label>
+        </div>
+
+        <div class="pt-1 text-center">
+          <button type="button" onclick="openResetConfirm()" class="text-[11px] text-stone-400 hover:text-rose-600 underline underline-offset-4 transition">
+            重置為初始預設時間軸範本
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 懸浮新增自訂任務按鈕 (+) -->
+    <button
+      id="fab-add"
+      onclick="openTaskModal()"
+      aria-label="新增自訂任務"
+      class="tap-scale fixed bottom-20 right-5 sm:right-auto sm:ml-[372px] z-30 w-13 h-13 w-14 h-14 rounded-full bg-[#1B4332] text-white shadow-lg shadow-emerald-950/25 flex items-center justify-center hover:bg-[#2D6A4F] transition"
+    >
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+      </svg>
+    </button>
+
+    <!-- 底部 3 分頁導覽列 -->
+    <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 backdrop-blur-md border-t border-stone-200/80 px-3 py-2 z-20 flex items-center justify-around">
+      <button id="nav-today" onclick="switchTab('today')" class="flex flex-col items-center gap-0.5 py-1 px-4 rounded-xl text-[#1B4332] font-bold transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span class="text-[11px]">今日推進</span>
+      </button>
+      <button id="nav-weekly" onclick="switchTab('weekly')" class="relative flex flex-col items-center gap-0.5 py-1 px-4 rounded-xl text-stone-400 hover:text-stone-600 font-medium transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+        </svg>
+        <span class="text-[11px]">每週差距</span>
+      </button>
+      <button id="nav-history" onclick="switchTab('history')" class="flex flex-col items-center gap-0.5 py-1 px-4 rounded-xl text-stone-400 hover:text-stone-600 font-medium transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+        </svg>
+        <span class="text-[11px]">歷史手帳</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- ================= 新增 / 編輯任務 Modal ================= -->
+  <div id="task-modal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-title" class="font-serif text-base font-bold text-slate-900">新增時間軸任務</h3>
+        <button onclick="closeTaskModal()" class="p-1.5 rounded-full text-stone-400 hover:bg-stone-100 hover:text-stone-600 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="task-form" onsubmit="saveTaskForm(event)" class="space-y-4">
+        <input type="hidden" id="edit-task-id" value="" />
+
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">任務名稱</label>
+          <input
+            type="text"
+            id="input-task-title"
+            required
+            placeholder="例如：電話開發 10 通（先聯繫熟客）"
+            class="w-full text-sm bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 py-2.5 text-slate-800 focus:outline-none focus:bg-white focus:border-[#2D6A4F]"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">補充提示 / 執行訣竅（選填）</label>
+          <input
+            type="text"
+            id="input-task-hint"
+            placeholder="例如：09:30–10:30 開機第一關，先打有互動過的名單"
+            class="w-full text-xs bg-[#FAF8F5] border border-stone-200 rounded-xl px-3.5 py-2 text-slate-700 focus:outline-none focus:bg-white focus:border-[#2D6A4F]"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">所屬時間軸時段</label>
+            <select id="input-task-slot" class="w-full text-xs font-medium bg-[#FAF8F5] border border-stone-200 rounded-xl px-3 py-2.5 text-slate-700">
+              <option value="slot_morning">08:00–09:00 晨間家務與英文</option>
+              <option value="slot_am_work">09:00–12:00 上午高產值業務</option>
+              <option value="slot_noon">12:00–14:00 回家午餐與育兒</option>
+              <option value="slot_pm_work">14:00–19:00 下午外勤深耕與帶看</option>
+              <option value="slot_family">19:00–21:30 晚餐與親子時間</option>
+              <option value="slot_night">21:30–22:30 晚間自我投資</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">達成配分（滿分10分制）</label>
+            <select id="input-task-points" class="w-full text-xs font-medium bg-[#FAF8F5] border border-stone-200 rounded-xl px-3 py-2.5 text-slate-700">
+              <option value="0">0 分（純提醒 / 休息陪伴）</option>
+              <option value="0.5">0.5 分（微習慣）</option>
+              <option value="1" selected>1 分（標準核心任務）</option>
+              <option value="1.5">1.5 分（重點推進）</option>
+              <option value="2">2 分（高價值復盤）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">圖示 Emoji</label>
+            <input type="text" id="input-task-emoji" value="✅" maxlength="4" class="w-full text-sm text-center bg-[#FAF8F5] border border-stone-200 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">每週目標自動連動</label>
+            <select id="input-task-link" class="w-full text-xs font-medium bg-[#FAF8F5] border border-stone-200 rounded-xl px-3 py-2.5 text-slate-700">
+              <option value="none">不連動</option>
+              <option value="exercise">連動：每週運動次數</option>
+              <option value="english">連動：每週英文持續天數</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-2">
+          <button
+            type="button"
+            id="btn-delete-task"
+            onclick="deleteCurrentTask()"
+            class="hidden px-4 py-2.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 transition"
+          >
+            刪除
+          </button>
+          <button
+            type="submit"
+            class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-[#1B4332] text-white hover:bg-[#2D6A4F] shadow-sm transition"
+          >
+            儲存任務設定
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= 照片燈箱放大檢視 Modal ================= -->
+  <div id="lightbox-modal" onclick="closeLightbox()" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="relative max-w-lg w-full flex flex-col items-center" onclick="event.stopPropagation()">
+      <img id="lightbox-img" src="" alt="手帳照片放大預覽" class="max-h-[80vh] w-auto rounded-2xl shadow-2xl object-contain" />
+      <button onclick="closeLightbox()" class="mt-4 px-5 py-2 rounded-full bg-white/20 text-white text-xs font-semibold hover:bg-white/30 transition">
+        關閉預覽
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= 重置確認對話框 ================= -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-5">
+    <div class="bg-white w-full max-w-xs rounded-2xl p-5 shadow-xl text-center">
+      <div class="text-3xl mb-2">🔄</div>
+      <h4 class="font-serif text-sm font-bold text-slate-900">重置為初始預設時間軸？</h4>
+      <p class="text-xs text-stone-500 mt-1 mb-4">這將會清除目前的打卡、每週統計與手帳照片紀錄，建議先按「匯出完整備份」。</p>
+      <div class="flex gap-2">
+        <button onclick="closeResetConfirm()" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-stone-100 text-stone-600 hover:bg-stone-200 transition">取消</button>
+        <button onclick="executeResetData()" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition">確定重置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 輕提示 -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 bg-slate-900/95 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg">
+    已儲存！
+  </div>
+
+  <script>
+    // ================= 1. 資料庫設定 (IndexedDB 大容量儲存 + 舊版遷移) =================
+    const DB_NAME = 'SelfDisciplineJournalDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'appStore';
+    const LEGACY_LS_KEY = 'myroutine_tw_v1';
+
+    let dbInstance = null;
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'key' });
+          }
+        };
+        request.onsuccess = (e) => {
+          dbInstance = e.target.result;
+          resolve(dbInstance);
+        };
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGet(key) {
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).get(key);
+        req.onsuccess = () => resolve(req.result ? req.result.value : null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbSet(key, value) {
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(STORE_NAME, 'readwrite');
+        const req = tx.objectStore(STORE_NAME).put({ key, value });
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // ================= 2. 專屬時間軸與預設任務資料 =================
+    const TIME_SLOTS = [
+      { id: 'slot_morning', time: '08:00 – 09:00', title: '晨間家務與英文微習慣', tag: '晨間啟動', isBreak: false },
+      { id: 'slot_am_work', time: '09:00 – 12:00', title: '上午高產值業務時段', tag: '核心開發', isBreak: false, workOnly: true },
+      { id: 'slot_noon',    time: '12:00 – 14:00', title: '回家午餐與育兒陪伴', tag: '家庭切換', isBreak: true },
+      { id: 'slot_pm_work', time: '14:00 – 19:00', title: '下午外勤深耕與帶看', tag: '外勤實戰', isBreak: false, workOnly: true },
+      { id: 'slot_family',  time: '19:00 – 21:30', title: '晚餐與親子陪伴時光', tag: '專心陪家人', isBreak: true },
+      { id: 'slot_night',   time: '21:30 – 22:30', title: '晚間自我投資 A/B 輪替', tag: '累積複利', isBreak: false }
+    ];
+
+    const DEFAULT_TASKS = [
+      // 08:00-09:00 晨間家務與英文微習慣 (0.5分)
+      { id: 't_housework', slot: 'slot_morning', title: '晨間家務整理（清貓砂 / 居家整潔）', hint: '整理環境也整理心情，準備出門', emoji: '🧹', points: 0, link: 'none', workOnly: false },
+      { id: 't_en_morning', slot: 'slot_morning', title: '多鄰國 ＋ 每日 5 個英文單字', hint: '通勤或出門前 10 分鐘完成，與晚間閱讀湊滿 1 分', emoji: '🔤', points: 0.5, link: 'english', workOnly: false },
+
+      // 09:00-12:00 上午高產值業務 (3分)
+      { id: 't_daily_follow', slot: 'slot_am_work', title: '每日一追（買方 / 屋主 / 舊客分流跟進）', hint: '優先聯繫近 30 天有看屋或態度鬆動名單', emoji: '🎯', points: 1, link: 'none', workOnly: true },
+      { id: 't_dev_letter', slot: 'slot_am_work', title: '開發信 5 封', hint: '附上最新社區行情或成交動態，提高屋主回覆率', emoji: '✉️', points: 1, link: 'none', workOnly: true },
+      { id: 't_cold_call', slot: 'slot_am_work', title: '電話開發 10 通', hint: '09:30–10:30 開機第一關！先打熟客與社區名單降低阻力', emoji: '📞', points: 1, link: 'none', workOnly: true },
+
+      // 12:00-14:00 回家午餐與育兒陪伴 (溫馨提示)
+      { id: 't_noon_baby', slot: 'slot_noon', title: '回家用餐、分擔照顧寶寶與午休充電', hint: '暫時放下手機與業績壓力，專心切換家庭模式', emoji: '🍼', points: 0, link: 'none', workOnly: false },
+
+      // 14:00-19:00 下午外勤深耕與帶看 (3分)
+      { id: 't_showing', slot: 'slot_pm_work', title: '客戶邀約與帶看推進（主動聯繫約看屋）', hint: '每日推進買方約看，累積每週帶看成交機率', emoji: '🔑', points: 1, link: 'none', workOnly: true },
+      { id: 't_visit_comm', slot: 'slot_pm_work', title: '拜訪 1 個社區（管理室 / 住戶熟面孔走動）', hint: '帶著整理好的社區報告與情報去建立連結', emoji: '🏢', points: 1, link: 'none', workOnly: true },
+      { id: 't_flyer', slot: 'slot_pm_work', title: '派報 1 小時', hint: '固定外勤節奏，穩穩累積社區曝光度', emoji: '📬', points: 1, link: 'none', workOnly: true },
+
+      // 19:00-21:30 晚餐與親子時間
+      { id: 't_dinner_family', slot: 'slot_family', title: '下班陪吃晚餐、幫寶寶洗澡與親子互動', hint: '這 2.5 小時不盯盤、不回非緊急訊息，全心陪家人', emoji: '👨‍👩‍👦', points: 0, link: 'none', workOnly: false },
+
+      // 21:30-22:30 晚間自我投資 A/B 輪替 (3.5分 -> 總滿分 10 分)
+      { id: 't_en_read', slot: 'slot_night', title: '英文閱讀 10 分鐘', hint: '與早上多鄰國＋5單字合計滿 1 分，維持語感不中斷', emoji: '📚', points: 0.5, link: 'english', workOnly: false },
+      { id: 't_stock_review', slot: 'slot_night', title: '股票盤後復盤（看當天強勢股 ＋ 規劃明天盤勢）', hint: '限時 20 分鐘抓重點與關鍵點位，不熬夜盯盤', emoji: '📈', points: 2, link: 'none', workOnly: false },
+      { id: 't_workout', slot: 'slot_night', title: '健康運動 30 分鐘（居家核心 / 胸背 / 快走）', hint: '勾選後自動累計本週運動次數（目標每週 3 次）', emoji: '💪', points: 1, link: 'exercise', workOnly: false }
+    ];
+
+    // 每週 6 大核心目標定義
+    const WEEKLY_GOAL_DEFS = [
+      {
+        id: 'wg_visit_owner',
+        category: '工作推進',
+        title: '面訪屋主',
+        unit: '位',
+        target: 2,
+        emoji: '🤝',
+        autoMode: 'manual',
+        remedy: '優先從「本週派報與拜訪社區名單」直接電話邀約見面送社區報告。'
+      },
+      {
+        id: 'wg_entrust',
+        category: '工作推進',
+        title: '爭取委託',
+        unit: '件',
+        target: 1,
+        emoji: '📜',
+        autoMode: 'manual',
+        remedy: '盤點手邊「近 30 天接觸過但未簽」的 3 位屋主，帶最新成交行情重談。'
+      },
+      {
+        id: 'wg_report',
+        category: '工作推進',
+        title: '社區報告與普查完整名單',
+        unit: '份',
+        target: 1,
+        emoji: '🗂️',
+        autoMode: 'manual',
+        remedy: '直接鎖定在「平日休假日早上」用 90 分鐘一次整理完成。'
+      },
+      {
+        id: 'wg_exercise',
+        category: '健康體態',
+        title: '運動 30 分鐘',
+        unit: '次',
+        target: 3,
+        emoji: '💪',
+        autoMode: 'exercise',
+        remedy: '今晚或下一個休假日安排 30 分鐘居家核心或快走補齊進度。'
+      },
+      {
+        id: 'wg_manbao',
+        category: '股票投資',
+        title: '曼報 PRO 閱讀與筆記',
+        unit: '篇',
+        target: 1,
+        emoji: '📰',
+        autoMode: 'manual',
+        remedy: '留到平日休假喝咖啡時一次看完，並在手帳寫下 3 行重點摘錄。'
+      },
+      {
+        id: 'wg_english',
+        category: '英文能力',
+        title: '本週英文持續天數',
+        unit: '天',
+        target: 5,
+        emoji: '🔤',
+        autoMode: 'english',
+        remedy: '啟動 3 分鐘保底版：只刷 1 關多鄰國＋看 5 個單字，把連續紀錄接回來。'
+      }
+    ];
+
+    const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
+
+    // ================= 3. 應用程式狀態 =================
+    let state = {
+      tasks: [],
+      dayRecords: {},   // { 'YYYY-MM-DD': { mode: 'workday'|'dayoff', completedIds: [], mood: '', note: '', photos: [] } }
+      weeklyManual: {}, // { 'YYYY-MM-DD(週一日期)': { wg_visit_owner: 1, wg_entrust: 0, ... } }
+      selectedDate: getTodayStr(),
+      currentTab: 'today',
+      calendarYear: new Date().getFullYear(),
+      calendarMonth: new Date().getMonth()
+    };
+
+    // ================= 4. 日期與週次計算工具 =================
+    function getTodayStr() {
+      return formatDateStr(new Date());
+    }
+
+    function formatDateStr(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateStr(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDays(dateStr, offset) {
+      const d = parseDateStr(dateStr);
+      d.setDate(d.getDate() + offset);
+      return formatDateStr(d);
+    }
+
+    // 取得某日所屬週的「週一」日期字串作為 Weekly Key
+    function getMondayOfWeek(dateStr) {
+      const d = parseDateStr(dateStr);
+      const day = d.getDay(); // 0(日) ~ 6(六)
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return formatDateStr(d);
+    }
+
+    // 取得某日所屬週的 7 天陣列 (週一 ~ 週日)
+    function getWeekDates(dateStr) {
+      const monday = getMondayOfWeek(dateStr);
+      const arr = [];
+      for (let i = 0; i < 7; i++) {
+        arr.push(addDays(monday, i));
+      }
+      return arr;
+    }
+
+    // 取得近 7 天陣列 (含今天)
+    function getLast7Days() {
+      const today = getTodayStr();
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        days.push(addDays(today, -i));
+      }
+      return days;
+    }
+
+    function ensureDayRecord(dateStr) {
+      if (!state.dayRecords[dateStr]) {
+        state.dayRecords[dateStr] = {
+          mode: 'workday',
+          completedIds: [],
+          mood: '',
+          note: '',
+          photos: []
+        };
+      }
+      return state.dayRecords[dateStr];
+    }
+
+    // ================= 5. 初始化與資料持久化 =================
+    async function initApp() {
+      try {
+        await openDatabase();
+        const savedTasks = await dbGet('tasks');
+        const savedDayRecords = await dbGet('dayRecords');
+        const savedWeeklyManual = await dbGet('weeklyManual');
+
+        if (savedTasks && savedTasks.length > 0) {
+          state.tasks = savedTasks;
+          state.dayRecords = savedDayRecords || {};
+          state.weeklyManual = savedWeeklyManual || {};
+        } else {
+          await seedInitialData();
+        }
+      } catch (err) {
+        console.error('IndexedDB 初始化異常，使用預設資料:', err);
+        state.tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS));
+      }
+
+      bindGlobalEvents();
+      renderAll();
+      updateStorageEstimate();
+    }
+
+    async function seedInitialData() {
+      state.tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS));
+      state.dayRecords = {};
+      state.weeklyManual = {};
+
+      const today = getTodayStr();
+      const y1 = addDays(today, -1);
+      const y2 = addDays(today, -2);
+
+      // 建立前兩天的示範達標紀錄，讓打開時就能看到 8 分綠燈與手帳範例
+      state.dayRecords[y2] = {
+        mode: 'workday',
+        completedIds: ['t_housework', 't_en_morning', 't_daily_follow', 't_dev_letter', 't_cold_call', 't_showing', 't_visit_comm', 't_stock_review'],
+        mood: 'good',
+        note: '【工作推進】早上 9:30 先打完 10 通電話，約到一組週末看屋。\n【盤勢與曼報筆記】觀察強勢電子族群量縮整理，明日留意支撐點位。',
+        photos: []
+      };
+      state.dayRecords[y1] = {
+        mode: 'workday',
+        completedIds: ['t_housework', 't_en_morning', 't_daily_follow', 't_dev_letter', 't_cold_call', 't_visit_comm', 't_flyer', 't_en_read', 't_workout'],
+        mood: 'fire',
+        note: '【工作推進】派報 1 小時遇到兩位社區住戶聊天，順手更新普查名單。\n【今日感恩與心情】晚上準時 7 點回家陪小孩洗澡，21:30 完成核心運動 30 分鐘！',
+        photos: []
+      };
+
+      const mondayKey = getMondayOfWeek(today);
+      state.weeklyManual[mondayKey] = {
+        wg_visit_owner: 1,
+        wg_entrust: 0,
+        wg_report: 0,
+        wg_manbao: 0
+      };
+
+      await persistAll();
+    }
+
+    async function persistAll() {
+      if (!dbInstance) return;
+      await dbSet('tasks', state.tasks);
+      await dbSet('dayRecords', state.dayRecords);
+      await dbSet('weeklyManual', state.weeklyManual);
+      updateStorageEstimate();
+    }
+
+    async function updateStorageEstimate() {
+      const el = document.getElementById('storage-usage-text');
+      if (!el) return;
+      const entryCount = Object.keys(state.dayRecords).length;
+      let photoCount = 0;
+      Object.values(state.dayRecords).forEach(r => {
+        if (r.photos) photoCount += r.photos.length;
+      });
+      if (navigator.storage && navigator.storage.estimate) {
+        try {
+          const est = await navigator.storage.estimate();
+          const usedMB = ((est.usage || 0) / (1024 * 1024)).toFixed(2);
+          el.textContent = `已存 ${entryCount} 天紀錄、${photoCount} 張照片（本地資料庫已用 ${usedMB} MB）`;
+          return;
+        } catch (e) {}
+      }
+      el.textContent = `已存 ${entryCount} 天紀錄、${photoCount} 張照片（IndexedDB 大容量就緒）`;
+    }
+
+    // ================= 6. 核心計分與每週差距演算法 =================
+    function calculateDayScore(dateStr) {
+      const rec = ensureDayRecord(dateStr);
+      const isDayOff = rec.mode === 'dayoff';
+
+      // 平日休假模式下，工作專屬任務不計入扣分，並將自主投資與健康權重放大至 10 分滿分制
+      if (isDayOff) {
+        let raw = 0;
+        let maxRaw = 0;
+        state.tasks.forEach(t => {
+          if (t.workOnly || t.points <= 0) return;
+          maxRaw += t.points;
+          if (rec.completedIds.includes(t.id)) raw += t.points;
+        });
+        if (maxRaw === 0) return 0;
+        return Math.round((raw / maxRaw) * 10 * 10) / 10;
+      }
+
+      // 上班日模式：直接加總已完成任務分數 (最高 10 分)
+      let total = 0;
+      state.tasks.forEach(t => {
+        if (rec.completedIds.includes(t.id)) {
+          total += Number(t.points || 0);
+        }
+      });
+      return Math.min(10, Math.round(total * 10) / 10);
+    }
+
+    function calculateStreak() {
+      const today = getTodayStr();
+      let streak = 0;
+      let checkDate = today;
+
+      if (calculateDayScore(today) >= 8) {
+        streak++;
+        checkDate = addDays(today, -1);
+      } else {
+        checkDate = addDays(today, -1);
+      }
+
+      for (let i = 0; i < 365; i++) {
+        if (calculateDayScore(checkDate) >= 8) {
+          streak++;
+          checkDate = addDays(checkDate, -1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    // 計算某週（以週一日期為基準）的 6 大每週目標達成狀況與差距
+    function getWeeklyGoalsProgress(referenceDateStr) {
+      const mondayKey = getMondayOfWeek(referenceDateStr);
+      const weekDates = getWeekDates(referenceDateStr);
+      if (!state.weeklyManual[mondayKey]) {
+        state.weeklyManual[mondayKey] = {};
+      }
+      const manualData = state.weeklyManual[mondayKey];
+
+      // 自動統計本週運動次數與英文天數
+      let autoExerciseCount = 0;
+      let autoEnglishDays = 0;
+
+      weekDates.forEach(dStr => {
+        const rec = state.dayRecords[dStr];
+        if (!rec || !rec.completedIds) return;
+
+        let hasExercise = false;
+        let hasEnglish = false;
+        rec.completedIds.forEach(tid => {
+          const taskObj = state.tasks.find(t => t.id === tid);
+          if (!taskObj) return;
+          if (taskObj.link === 'exercise') hasExercise = true;
+          if (taskObj.link === 'english') hasEnglish = true;
+        });
+        if (hasExercise) autoExerciseCount++;
+        if (hasEnglish) autoEnglishDays++;
+      });
+
+      return WEEKLY_GOAL_DEFS.map(def => {
+        const manualOffset = Number(manualData[def.id] || 0);
+        let current = 0;
+        if (def.autoMode === 'exercise') {
+          current = Math.max(0, autoExerciseCount + manualOffset);
+        } else if (def.autoMode === 'english') {
+          current = Math.max(0, autoEnglishDays + manualOffset);
+        } else {
+          current = Math.max(0, manualOffset);
+        }
+        const gap = Math.max(0, def.target - current);
+        const isDone = gap === 0;
+        return { ...def, current, gap, isDone, mondayKey };
+      });
+    }
+
+    // ================= 7. UI 渲染：今日推進分頁 =================
+    function renderAll() {
+      renderHeader();
+      renderWeekStrip();
+      renderTimeline();
+      renderJournalSection();
+      updateMiniGapBadge();
+      if (state.currentTab === 'weekly') renderWeeklyView();
+      if (state.currentTab === 'history') renderHistoryView();
+    }
+
+    function renderHeader() {
+      const d = parseDateStr(state.selectedDate);
+      document.getElementById('header-date').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 週${WEEKDAY_NAMES[d.getDay()]}`;
+
+      const btnToday = document.getElementById('btn-jump-today');
+      if (state.selectedDate !== getTodayStr()) {
+        btnToday.classList.remove('hidden');
+      } else {
+        btnToday.classList.add('hidden');
+      }
+
+      document.getElementById('streak-count').textContent = calculateStreak();
+    }
+
+    function renderWeekStrip() {
+      const days = getLast7Days();
+      const today = getTodayStr();
+      const stripEl = document.getElementById('week-strip');
+      stripEl.innerHTML = '';
+
+      days.forEach(dateStr => {
+        const d = parseDateStr(dateStr);
+        const wName = WEEKDAY_NAMES[d.getDay()];
+        const dayNum = d.getDate();
+        const isSelected = dateStr === state.selectedDate;
+        const isToday = dateStr === today;
+        const score = calculateDayScore(dateStr);
+
+        let ringHtml = '';
+        if (score === 0) {
+          ringHtml = `<div class="w-7 h-7 rounded-full border border-dashed border-stone-300 flex items-center justify-center text-[11px] font-semibold ${isSelected ? 'text-slate-900' : 'text-stone-400'}">${dayNum}</div>`;
+        } else if (score >= 8) {
+          // 8分以上綠燈過關
+          ringHtml = `<div class="w-7 h-7 rounded-full bg-[#2D6A4F] text-white flex items-center justify-center text-[10px] font-bold shadow-xs">${score}</div>`;
+        } else {
+          // 未滿8分琥珀色
+          ringHtml = `<div class="w-7 h-7 rounded-full bg-amber-100 border-2 border-amber-400 text-amber-800 flex items-center justify-center text-[10px] font-bold">${score}</div>`;
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => {
+          state.selectedDate = dateStr;
+          renderAll();
+        };
+        btn.className = `tap-scale flex flex-col items-center py-1.5 rounded-2xl transition ${
+          isSelected ? 'bg-white shadow-xs ring-1 ring-stone-300' : 'hover:bg-white/60'
+        }`;
+        btn.innerHTML = `
+          <span class="text-[10px] font-semibold mb-1 ${isToday ? 'text-[#1B4332]' : 'text-stone-400'}">${isToday ? '今' : wName}</span>
+          ${ringHtml}
+        `;
+        stripEl.appendChild(btn);
+      });
+
+      // 更新 10 分制進度條與差距提示
+      const score = calculateDayScore(state.selectedDate);
+      document.getElementById('score-current').textContent = score;
+      const bar = document.getElementById('score-bar');
+      const dot = document.getElementById('status-dot');
+      const label = document.getElementById('status-label');
+
+      bar.style.width = `${Math.min(100, score * 10)}%`;
+
+      if (score >= 10) {
+        bar.className = 'h-full bg-[#1B4332] rounded-full transition-all duration-500';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-[#1B4332]';
+        label.textContent = '10 分滿分達成！自律王 🎉';
+        label.className = 'font-bold text-[#1B4332]';
+      } else if (score >= 8) {
+        bar.className = 'h-full bg-[#2D6A4F] rounded-full transition-all duration-500';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-[#2D6A4F]';
+        label.textContent = '今日已達標（綠燈過關 ✓）';
+        label.className = 'font-bold text-[#2D6A4F]';
+      } else {
+        const diff = Math.round((8 - score) * 10) / 10;
+        bar.className = 'h-full bg-amber-500 rounded-full transition-all duration-500';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        label.textContent = `距離 8 分及格線還差 ${diff} 分`;
+        label.className = 'font-semibold text-amber-800';
+      }
+    }
+
+    function renderTimeline() {
+      const rec = ensureDayRecord(state.selectedDate);
+      const isDayOff = rec.mode === 'dayoff';
+
+      // 更新模式按鈕樣式
+      const btnWork = document.getElementById('mode-workday');
+      const btnOff = document.getElementById('mode-dayoff');
+      const dayoffBanner = document.getElementById('dayoff-banner');
+
+      if (isDayOff) {
+        btnOff.className = 'flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold bg-[#1B4332] text-white shadow-xs transition';
+        btnWork.className = 'flex-1 py-1.5 px-2.5 rounded-xl text-xs font-semibold text-stone-600 hover:bg-white/60 transition';
+        dayoffBanner.classList.remove('hidden');
+      } else {
+        btnWork.className = 'flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold bg-[#1B4332] text-white shadow-xs transition';
+        btnOff.className = 'flex-1 py-1.5 px-2.5 rounded-xl text-xs font-semibold text-stone-600 hover:bg-white/60 transition';
+        dayoffBanner.classList.add('hidden');
+      }
+
+      const container = document.getElementById('timeline-container');
+      container.innerHTML = '';
+
+      TIME_SLOTS.forEach(slot => {
+        // 平日休假模式時，隱藏純業務冷開發時段
+        if (isDayOff && slot.workOnly) return;
+
+        const slotTasks = state.tasks.filter(t => t.slot === slot.id && (!isDayOff || !t.workOnly));
+        if (slotTasks.length === 0) return;
+
+        const section = document.createElement('section');
+        section.className = 'space-y-2';
+
+        // 時段標題列
+        section.innerHTML = `
+          <div class="flex items-center justify-between px-1">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-bold font-mono px-2 py-0.5 rounded-md ${
+                slot.isBreak ? 'bg-amber-100/80 text-amber-900' : 'bg-stone-200/80 text-stone-700'
+              }">${slot.time}</span>
+              <h2 class="text-xs font-bold text-slate-800">${slot.title}</h2>
+            </div>
+            <span class="text-[10px] font-semibold text-stone-400">${slot.tag}</span>
+          </div>
+        `;
+
+        const listDiv = document.createElement('div');
+        listDiv.className = 'space-y-2';
+
+        slotTasks.forEach(task => {
+          const isDone = rec.completedIds.includes(task.id);
+          const card = document.createElement('div');
+
+          if (slot.isBreak && task.points === 0) {
+            // 家庭/育兒陪伴溫馨卡片
+            card.className = `tap-scale flex items-center justify-between p-3 rounded-2xl border transition cursor-pointer ${
+              isDone
+                ? 'bg-amber-50/70 border-amber-200/90'
+                : 'bg-[#F3EFEA]/70 border-stone-200/70 hover:bg-white'
+            }`;
+          } else {
+            card.className = `tap-scale group flex items-center justify-between p-3.5 rounded-2xl border transition cursor-pointer select-none ${
+              isDone
+                ? 'bg-emerald-50/75 border-emerald-300/80'
+                : 'bg-white border-stone-200/80 shadow-2xs hover:border-stone-300'
+            }`;
+          }
+
+          card.onclick = (e) => {
+            if (e.target.closest('.edit-task-btn')) return;
+            toggleTaskCompletion(task.id);
+          };
+
+          const pointsBadge = task.points > 0
+            ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                isDone ? 'bg-[#2D6A4F] text-white' : 'bg-stone-100 text-stone-600'
+              }">+${task.points}分</span>`
+            : `<span class="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-amber-100/70 text-amber-800">陪伴充電</span>`;
+
+          card.innerHTML = `
+            <div class="flex items-start gap-3 min-w-0 flex-1">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 mt-0.5 ${
+                isDone ? 'bg-white/90' : 'bg-[#FAF8F5]'
+              }">
+                ${task.emoji}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <p class="text-[13px] font-bold leading-snug ${
+                    isDone ? 'line-through text-stone-400' : 'text-slate-800'
+                  }">
+                    ${escapeHtml(task.title)}
+                  </p>
+                  ${pointsBadge}
+                </div>
+                ${task.hint ? `<p class="text-[11px] text-stone-400 mt-0.5 leading-snug">${escapeHtml(task.hint)}</p>` : ''}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 ml-2 shrink-0">
+              <button type="button" onclick="openTaskModal('${task.id}')" aria-label="編輯任務" class="edit-task-btn p-1.5 rounded-lg text-stone-300 hover:text-stone-600 hover:bg-stone-100 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
+                </svg>
+              </button>
+              <div class="w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
+                isDone
+                  ? 'bg-[#2D6A4F] border-[#2D6A4F] text-white animate-pop'
+                  : 'border-stone-300 bg-white group-hover:border-stone-400'
+              }">
+                ${isDone ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>` : ''}
+              </div>
+            </div>
+          `;
+          listDiv.appendChild(card);
+        });
+
+        section.appendChild(listDiv);
+        container.appendChild(section);
+      });
+    }
+
+    // ================= 8. 今日手帳長文與照片渲染 =================
+    function renderJournalSection() {
+      const rec = ensureDayRecord(state.selectedDate);
+      document.getElementById('journal-textarea').value = rec.note || '';
+
+      document.querySelectorAll('.mood-btn').forEach(btn => {
+        const m = btn.dataset.mood;
+        if (m === rec.mood) {
+          btn.className = 'mood-btn tap-scale flex flex-col items-center justify-center py-2 px-1 rounded-xl border-2 border-[#2D6A4F] bg-emerald-50/70 shadow-2xs transition';
+        } else {
+          btn.className = 'mood-btn tap-scale flex flex-col items-center justify-center py-2 px-1 rounded-xl border border-stone-100 bg-stone-50/70 hover:bg-stone-100 transition';
+        }
+      });
+
+      const photos = rec.photos || [];
+      document.getElementById('photo-count-label').textContent = `${photos.length} 張照片（自動壓縮省空間）`;
+      const grid = document.getElementById('journal-photos-grid');
+      grid.innerHTML = '';
+
+      photos.forEach((dataUrl, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'relative aspect-square rounded-xl overflow-hidden border border-stone-200 bg-stone-100 group';
+        wrap.innerHTML = `
+          <img src="${dataUrl}" alt="手帳照片" onclick="openLightbox('${dataUrl}')" class="w-full h-full object-cover cursor-zoom-in" />
+          <button type="button" onclick="removeJournalPhoto(${idx})" aria-label="移除照片" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/65 text-white text-xs flex items-center justify-center hover:bg-rose-600 transition">
+            ✕
+          </button>
+        `;
+        grid.appendChild(wrap);
+      });
+    }
+
+    // 圖片自動壓縮 (最大寬度 1080px, JPEG 0.78 品質，兼顧清晰度與長期大容量)
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1080;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.78));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handlePhotoUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+
+      const rec = ensureDayRecord(state.selectedDate);
+      if (!rec.photos) rec.photos = [];
+
+      showToast('正在處理與壓縮照片...');
+      for (const file of files) {
+        try {
+          const compressed = await compressImageFile(file);
+          rec.photos.push(compressed);
+        } catch (err) {
+          console.error('照片壓縮失敗:', err);
+        }
+      }
+      event.target.value = '';
+      await persistAll();
+      renderJournalSection();
+      showToast(`已新增 ${files.length} 張照片至今日手帳`);
+    }
+
+    async function removeJournalPhoto(index) {
+      const rec = ensureDayRecord(state.selectedDate);
+      if (!rec.photos) return;
+      rec.photos.splice(index, 1);
+      await persistAll();
+      renderJournalSection();
+      showToast('已移除照片');
+    }
+
+    function insertJournalTemplate(tagText) {
+      const textarea = document.getElementById('journal-textarea');
+      const currentVal = textarea.value;
+      const prefix = currentVal && !currentVal.endsWith('\n') ? '\n' : '';
+      textarea.value = currentVal + prefix + tagText + '\n';
+      textarea.focus();
+      textarea.dispatchEvent(new Event('input'));
+    }
+
+    // ================= 9. 每週目標差距與預警渲染 =================
+    function updateMiniGapBadge() {
+      const goals = getWeeklyGoalsProgress(state.selectedDate);
+      const uncompletedCount = goals.filter(g => !g.isDone).length;
+      const badge = document.getElementById('mini-gap-badge');
+      if (badge) badge.textContent = uncompletedCount;
+    }
+
+    function renderWeeklyView() {
+      const weekDates = getWeekDates(state.selectedDate);
+      const startD = parseDateStr(weekDates[0]);
+      const endD = parseDateStr(weekDates[6]);
+      document.getElementById('weekly-range-label').textContent =
+        `${startD.getMonth() + 1}/${startD.getDate()} (一) ~ ${endD.getMonth() + 1}/${endD.getDate()} (日)`;
+
+      const goals = getWeeklyGoalsProgress(state.selectedDate);
+      const doneGoals = goals.filter(g => g.isDone).length;
+      const uncompleted = goals.length - doneGoals;
+
+      document.getElementById('weekly-summary-text').textContent =
+        uncompleted === 0
+          ? '🎉 本週 6 大關鍵目標全數達標！繼續保持這個節奏！'
+          : `目前已完成 ${doneGoals} / ${goals.length} 項週目標，還有 ${uncompleted} 項有差距需推進：`;
+
+      const container = document.getElementById('weekly-goals-container');
+      container.innerHTML = '';
+
+      // 判斷是否為週四之後（週四=4, 週五=5, 週六=6, 週日=0），用於顯示落後預警燈號
+      const dayOfWeek = parseDateStr(state.selectedDate).getDay();
+      const isLateWeek = dayOfWeek === 0 || dayOfWeek >= 4;
+
+      goals.forEach(g => {
+        const pct = Math.min(100, Math.round((g.current / g.target) * 100));
+        let statusBadge = '';
+        let borderClass = 'border-stone-200/80 bg-white';
+
+        if (g.isDone) {
+          statusBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#1B4332]">✓ 已達標</span>`;
+          borderClass = 'border-emerald-300/80 bg-emerald-50/40';
+        } else if (isLateWeek && g.current === 0) {
+          statusBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">⚠️ 落後預警：還差 ${g.gap} ${g.unit}</span>`;
+          borderClass = 'border-rose-200 bg-rose-50/30';
+        } else {
+          statusBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">還差 ${g.gap} ${g.unit}</span>`;
+        }
+
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-4 border shadow-2xs transition ${borderClass}`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div>
+              <span class="text-[10px] font-bold text-stone-400 uppercase tracking-wider">${g.category}</span>
+              <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5 mt-0.5">
+                <span>${g.emoji}</span>
+                <span>${g.title}</span>
+              </h3>
+            </div>
+            ${statusBadge}
+          </div>
+
+          <div class="flex items-center justify-between mt-3 mb-2">
+            <div class="text-xs font-medium text-stone-500">
+              本週累計：<span class="text-lg font-bold text-slate-900">${g.current}</span> / ${g.target} ${g.unit}
+              ${g.autoMode !== 'manual' ? '<span class="text-[10px] text-[#2D6A4F] ml-1">(自動連動每日勾選)</span>' : ''}
+            </div>
+
+            <!-- +1 / -1 微調按鈕 -->
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="adjustWeeklyGoal('${g.id}', -1)" class="tap-scale w-8 h-8 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-sm flex items-center justify-center transition">－</button>
+              <button type="button" onclick="adjustWeeklyGoal('${g.id}', 1)" class="tap-scale w-8 h-8 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white font-bold text-sm flex items-center justify-center transition">＋</button>
+            </div>
+          </div>
+
+          <!-- 進度條 -->
+          <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+            <div class="h-full ${g.isDone ? 'bg-[#2D6A4F]' : 'bg-amber-500'} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+          </div>
+
+          <!-- 差距補救提示 -->
+          ${!g.isDone ? `
+            <p class="text-[11px] text-stone-500 mt-2.5 bg-[#FAF8F5] px-2.5 py-1.5 rounded-xl border border-stone-200/60 leading-relaxed">
+              💡 <b>補救行動：</b>${g.remedy}
+            </p>
+          ` : ''}
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    async function adjustWeeklyGoal(goalId, delta) {
+      const mondayKey = getMondayOfWeek(state.selectedDate);
+      if (!state.weeklyManual[mondayKey]) state.weeklyManual[mondayKey] = {};
+      const prev = Number(state.weeklyManual[mondayKey][goalId] || 0);
+      state.weeklyManual[mondayKey][goalId] = prev + delta;
+      await persistAll();
+      renderWeeklyView();
+      updateMiniGapBadge();
+    }
+
+    // ================= 10. 歷史手帳日曆、關鍵字搜尋與備份 =================
+    function changeCalendarMonth(delta) {
+      state.calendarMonth += delta;
+      if (state.calendarMonth < 0) {
+        state.calendarMonth = 11;
+        state.calendarYear--;
+      } else if (state.calendarMonth > 11) {
+        state.calendarMonth = 0;
+        state.calendarYear++;
+      }
+      renderHistoryView();
+    }
+
+    function renderHistoryView() {
+      const y = state.calendarYear;
+      const m = state.calendarMonth;
+      document.getElementById('calendar-month-title').textContent = `${y}年 ${m + 1}月`;
+
+      const firstDay = new Date(y, m, 1).getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+
+      for (let i = 0; i < firstDay; i++) {
+        grid.innerHTML += `<div></div>`;
+      }
+
+      const todayStr = getTodayStr();
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const score = calculateDayScore(dateStr);
+        const rec = state.dayRecords[dateStr];
+        const hasNoteOrPhoto = rec && ((rec.note && rec.note.trim()) || (rec.photos && rec.photos.length > 0));
+        const isSelected = dateStr === state.selectedDate;
+
+        let circleClass = 'bg-stone-50 text-stone-500 border border-stone-200/70';
+        if (score >= 8) {
+          circleClass = 'bg-[#2D6A4F] text-white font-bold';
+        } else if (score > 0) {
+          circleClass = 'bg-amber-200 text-amber-950 font-bold';
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => {
+          state.selectedDate = dateStr;
+          switchTab('today');
+        };
+        btn.className = `relative h-9 rounded-xl flex flex-col items-center justify-center text-xs transition ${circleClass} ${
+          isSelected ? 'ring-2 ring-slate-900 ring-offset-1' : ''
+        } ${dateStr === todayStr ? 'underline font-extrabold' : ''}`;
+        btn.innerHTML = `
+          <span>${d}</span>
+          ${hasNoteOrPhoto ? `<span class="w-1 h-1 rounded-full ${score >= 8 ? 'bg-amber-300' : 'bg-[#1B4332]'} mt-0.5"></span>` : ''}
+        `;
+        grid.appendChild(btn);
+      }
+
+      // 渲染歷史手帳與搜尋結果
+      const keyword = (document.getElementById('history-search-input').value || '').trim().toLowerCase();
+      const listEl = document.getElementById('history-entries-list');
+      listEl.innerHTML = '';
+
+      const allDates = Object.keys(state.dayRecords).sort((a, b) => b.localeCompare(a));
+      const moodMap = { fire: '🔥', good: '😊', neutral: '😐', tired: '😴' };
+
+      const matched = allDates.filter(dStr => {
+        const rec = state.dayRecords[dStr];
+        const score = calculateDayScore(dStr);
+        const hasContent = score > 0 || (rec.note && rec.note.trim()) || (rec.photos && rec.photos.length > 0) || rec.mood;
+        if (!hasContent) return false;
+        if (!keyword) return true;
+        return (rec.note || '').toLowerCase().includes(keyword) || dStr.includes(keyword);
+      });
+
+      document.getElementById('history-count-badge').textContent = `${matched.length} 筆紀錄`;
+      document.getElementById('history-list-title').textContent = keyword ? `搜尋「${keyword}」結果` : '近期手帳與復盤紀錄';
+
+      if (matched.length === 0) {
+        listEl.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-xs text-stone-400 border border-stone-200/70">找不到符合條件的手帳紀錄</div>`;
+        return;
+      }
+
+      matched.forEach(dStr => {
+        const rec = state.dayRecords[dStr];
+        const score = calculateDayScore(dStr);
+        const dObj = parseDateStr(dStr);
+        const dateLabel = `${dObj.getFullYear()}/${dObj.getMonth() + 1}/${dObj.getDate()} (週${WEEKDAY_NAMES[dObj.getDay()]})`;
+
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl p-4 shadow-2xs border border-stone-200/80 space-y-2 cursor-pointer hover:border-stone-300 transition';
+        card.onclick = () => {
+          state.selectedDate = dStr;
+          switchTab('today');
+        };
+
+        const photosHtml = (rec.photos && rec.photos.length > 0)
+          ? `<div class="flex gap-1.5 pt-1 overflow-x-auto no-scrollbar">${rec.photos.map(src => `<img src="${src}" class="w-14 h-14 rounded-lg object-cover border border-stone-200 shrink-0" />`).join('')}</div>`
+          : '';
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-base">${moodMap[rec.mood] || '📖'}</span>
+              <span class="text-xs font-bold text-slate-800">${dateLabel}</span>
+            </div>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${
+              score >= 8 ? 'bg-emerald-100 text-[#1B4332]' : 'bg-amber-100 text-amber-900'
+            }">${score} / 10 分</span>
+          </div>
+          ${rec.note ? `<p class="text-xs text-stone-600 whitespace-pre-line line-clamp-3 leading-relaxed">${escapeHtml(rec.note)}</p>` : '<p class="text-[11px] text-stone-400 italic">（當日僅完成打卡，未填寫文字隨筆）</p>'}
+          ${photosHtml}
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    // 匯出與匯入 JSON 完整備份
+    function exportBackupJSON() {
+      const payload = {
+        app: '自律節奏｜每日與每週推進手帳',
+        exportedAt: new Date().toISOString(),
+        tasks: state.tasks,
+        dayRecords: state.dayRecords,
+        weeklyManual: state.weeklyManual
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `自律節奏手帳備份_${getTodayStr()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已匯出完整備份檔（可存至雲端硬碟）');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.dayRecords || !parsed.tasks) {
+            showToast('備份檔案格式不正確');
+            return;
+          }
+          state.tasks = parsed.tasks;
+          state.dayRecords = parsed.dayRecords;
+          state.weeklyManual = parsed.weeklyManual || {};
+          await persistAll();
+          renderAll();
+          showToast('🎉 成功還原所有手帳與紀錄！');
+        } catch (err) {
+          showToast('匯入失敗，請確認檔案為有效的 JSON 備份');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // ================= 11. 互動事件與 Modal 控制 =================
+    async function toggleTaskCompletion(taskId) {
+      const rec = ensureDayRecord(state.selectedDate);
+      const idx = rec.completedIds.indexOf(taskId);
+      const prevScore = calculateDayScore(state.selectedDate);
+
+      if (idx === -1) {
+        rec.completedIds.push(taskId);
+      } else {
+        rec.completedIds.splice(idx, 1);
+      }
+
+      const newScore = calculateDayScore(state.selectedDate);
+      if (prevScore < 8 && newScore >= 8) {
+        showToast('🎉 恭喜突破 8 分綠燈過關線！今日已達標！');
+      }
+
+      await persistAll();
+      renderWeekStrip();
+      renderTimeline();
+      renderHeader();
+      updateMiniGapBadge();
+    }
+
+    async function setDayMode(mode) {
+      const rec = ensureDayRecord(state.selectedDate);
+      rec.mode = mode;
+      await persistAll();
+      renderWeekStrip();
+      renderTimeline();
+    }
+
+    function selectToday() {
+      state.selectedDate = getTodayStr();
+      renderAll();
+    }
+
+    function switchTab(tab) {
+      state.currentTab = tab;
+      const views = {
+        today: document.getElementById('view-today'),
+        weekly: document.getElementById('view-weekly'),
+        history: document.getElementById('view-history')
+      };
+      const navs = {
+        today: document.getElementById('nav-today'),
+        weekly: document.getElementById('nav-weekly'),
+        history: document.getElementById('nav-history')
+      };
+
+      Object.keys(views).forEach(k => {
+        if (k === tab) {
+          views[k].classList.remove('hidden');
+          navs[k].className = 'flex flex-col items-center gap-0.5 py-1 px-4 rounded-xl text-[#1B4332] font-bold transition';
+        } else {
+          views[k].classList.add('hidden');
+          navs[k].className = 'flex flex-col items-center gap-0.5 py-1 px-4 rounded-xl text-stone-400 hover:text-stone-600 font-medium transition';
+        }
+      });
+
+      const headerPanel = document.getElementById('today-header-panel');
+      const fab = document.getElementById('fab-add');
+      if (tab === 'today') {
+        headerPanel.classList.remove('hidden');
+        fab.classList.remove('hidden');
+        renderAll();
+      } else {
+        headerPanel.classList.add('hidden');
+        fab.classList.add('hidden');
+        if (tab === 'weekly') renderWeeklyView();
+        if (tab === 'history') renderHistoryView();
+      }
+    }
+
+    function openTaskModal(taskId = null) {
+      const modal = document.getElementById('task-modal');
+      const delBtn = document.getElementById('btn-delete-task');
+      modal.classList.remove('hidden');
+
+      if (taskId) {
+        const t = state.tasks.find(item => item.id === taskId);
+        if (!t) return;
+        document.getElementById('modal-title').textContent = '編輯時間軸任務';
+        document.getElementById('edit-task-id').value = t.id;
+        document.getElementById('input-task-title').value = t.title;
+        document.getElementById('input-task-hint').value = t.hint || '';
+        document.getElementById('input-task-slot').value = t.slot;
+        document.getElementById('input-task-points').value = String(t.points);
+        document.getElementById('input-task-emoji').value = t.emoji;
+        document.getElementById('input-task-link').value = t.link || 'none';
+        delBtn.classList.remove('hidden');
+      } else {
+        document.getElementById('modal-title').textContent = '新增時間軸任務';
+        document.getElementById('edit-task-id').value = '';
+        document.getElementById('input-task-title').value = '';
+        document.getElementById('input-task-hint').value = '';
+        document.getElementById('input-task-slot').value = 'slot_am_work';
+        document.getElementById('input-task-points').value = '1';
+        document.getElementById('input-task-emoji').value = '✅';
+        document.getElementById('input-task-link').value = 'none';
+        delBtn.classList.add('hidden');
+      }
+    }
+
+    function closeTaskModal() {
+      document.getElementById('task-modal').classList.add('hidden');
+    }
+
+    async function saveTaskForm(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-task-id').value;
+      const title = document.getElementById('input-task-title').value.trim();
+      if (!title) return;
+
+      const hint = document.getElementById('input-task-hint').value.trim();
+      const slot = document.getElementById('input-task-slot').value;
+      const points = Number(document.getElementById('input-task-points').value);
+      const emoji = document.getElementById('input-task-emoji').value.trim() || '✅';
+      const link = document.getElementById('input-task-link').value;
+      const workOnly = slot === 'slot_am_work' || slot === 'slot_pm_work';
+
+      if (id) {
+        const idx = state.tasks.findIndex(t => t.id === id);
+        if (idx !== -1) {
+          state.tasks[idx] = { ...state.tasks[idx], title, hint, slot, points, emoji, link, workOnly };
+        }
+        showToast('已更新任務設定');
+      } else {
+        state.tasks.push({
+          id: 't_' + Date.now(),
+          title,
+          hint,
+          slot,
+          points,
+          emoji,
+          link,
+          workOnly
+        });
+        showToast('已新增至時間軸 ✨');
+      }
+
+      await persistAll();
+      closeTaskModal();
+      renderAll();
+    }
+
+    async function deleteCurrentTask() {
+      const id = document.getElementById('edit-task-id').value;
+      if (!id) return;
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      await persistAll();
+      closeTaskModal();
+      renderAll();
+      showToast('已刪除該任務');
+    }
+
+    function bindGlobalEvents() {
+      // 心情按鈕點擊
+      document.querySelectorAll('.mood-btn').forEach(btn => {
+        btn.onclick = async () => {
+          const rec = ensureDayRecord(state.selectedDate);
+          const m = btn.dataset.mood;
+          rec.mood = rec.mood === m ? '' : m;
+          await persistAll();
+          renderJournalSection();
+          flashJournalSaved();
+        };
+      });
+
+      // 長文手帳自動儲存
+      let noteTimer = null;
+      document.getElementById('journal-textarea').addEventListener('input', (e) => {
+        const rec = ensureDayRecord(state.selectedDate);
+        rec.note = e.target.value;
+        clearTimeout(noteTimer);
+        noteTimer = setTimeout(async () => {
+          await persistAll();
+          flashJournalSaved();
+        }, 350);
+      });
+    }
+
+    function flashJournalSaved() {
+      const badge = document.getElementById('journal-saved-badge');
+      badge.classList.remove('opacity-0');
+      setTimeout(() => badge.classList.add('opacity-0'), 1400);
+    }
+
+    function openLightbox(src) {
+      document.getElementById('lightbox-img').src = src;
+      document.getElementById('lightbox-modal').classList.remove('hidden');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightbox-modal').classList.add('hidden');
+    }
+
+    function openResetConfirm() {
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeResetConfirm() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    async function executeResetData() {
+      await seedInitialData();
+      closeResetConfirm();
+      renderAll();
+      showToast('已重置為初始預設時間軸');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 2200);
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
